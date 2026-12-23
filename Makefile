@@ -43,3 +43,8 @@ urban-check:
 
 urban-affidavits:
 	$(PY) -m local_elections_odisha.collect.urban_affidavits
+
+.PHONY: year-first
+OUT ?= dist/year-first
+year-first:
+	python3 -m local_elections.tools.export_state_catalog "$(OUT)" .
