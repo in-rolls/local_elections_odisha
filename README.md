@@ -2,9 +2,9 @@
 
 [![Code license: MIT](https://img.shields.io/badge/code-MIT-blue.svg)](LICENSE)
 
-Odisha's gram panchayat (GP) head (sarpanch) elections of 2017 and 2022: one
-row per GP with its elected sarpanch, and every row points back to the PDF
-page it was read from. The raw sources are committed under
+For Odisha's 2017 and 2022 gram panchayat (GP) head (sarpanch) elections, we retain
+one row per retained entry in the winner lists. Each row points back to its
+PDF page. The raw sources are committed under
 [data/raw/](data/raw/), each logged with its URL, sha256 and fetch time in
 [data/raw/fetch_log.csv](data/raw/fetch_log.csv).
 
@@ -15,10 +15,15 @@ This is a sister repository of
 
 | | 2017 | 2022 |
 |---|---|---|
-| GPs with a winner row | 6,640 of 6,801 (29 of 30 districts) | 6,794 of 6,794 |
+| List rows / SEC seats | 6,640 / 6,801 (29 of 30 districts) | 6,794 / 6,794 |
+| Distinct printed (district, block, GP) keys | 6,639 | 6,791 |
+| Rows with a nonblank winner other than a note | 6,624 | 6,789 |
 | Winner names | Latin script | Latin script |
 | Reservation per GP | **no** | **no** (district totals only) |
 | Source | SEC, one PDF per district | SEC, one statewide PDF |
+
+Equal row and seat counts do not establish complete GP coverage. Printed
+keys can repeat, and a winner cell can be blank or contain a note.
 
 **Reservation per GP is not in this repository yet.** The State Election
 Commission (SEC) winner lists print no category. Where the reservation exists:
@@ -52,8 +57,8 @@ Commission (SEC) winner lists print no category. Where the reservation exists:
 
 | File | Rows | Each row is |
 |---|---:|---|
-| [release/2017/sarpanch_winners.parquet](data/release/2017/sarpanch_winners.parquet) | 6,640 | a GP in the 2017 election and its elected sarpanch |
-| [release/2022/sarpanch_winners.parquet](data/release/2022/sarpanch_winners.parquet) | 6,794 | a GP in the 2022 election and its elected sarpanch |
+| [release/2017/sarpanch_winners.parquet](data/release/2017/sarpanch_winners.parquet) | 6,640 | an entry in the 2017 sarpanch list |
+| [release/2022/sarpanch_winners.parquet](data/release/2022/sarpanch_winners.parquet) | 6,794 | an entry in the 2022 sarpanch list |
 
 Columns: `year`, `district` (as printed in the district heading),
 `block_serial` and `block` (Panchayat Samiti, as printed), `gram_panchayat`,
@@ -67,15 +72,17 @@ Known defects in the sources, kept visible rather than repaired:
 
 - 2022: the statewide PDF reprints 138 rows of Bargarh and Balasore after
   Bhadrak's last block (pp. 32-35), under Bhadrak's heading. They are dropped
-  as reprints (same GP and winner printed earlier under another district).
-- 2022: three GPs are printed twice with the same winner: Tikrapada (Komna,
-  Nuapada) and Mustafapur and Khadipada (Dhamnagar, Bhadrak). Both districts
-  still match the SEC's seat totals, so each repeat probably stands in for a GP
-  missing from the list; matching district totals do not rule this out.
+  only after matching the GP and winner cells in sequence to 35 entries on
+  pp. 24–25 and 103 on pp. 15–17.
+- 2022: three GP names repeat within a block with the same winner: Tikrapada (Komna,
+  Nuapada) and Mustafapur and Khadipada (Dhamnagar, Bhadrak). Both
+  districts match the SEC seat totals. A GP roster would be needed to
+  distinguish omissions from shared names.
 - 2017: the SEC site's Sambalpur link serves the Subarnapur file, so Sambalpur
   is missing. Malkangiri's file stops after its sixth block (18 GPs missing).
   Ganjam is 4 and Puri 1 short of the information book's GP counts.
-- 2017: five winner cells are blank in the PDF.
+- 2017: Panasaguda (Ramnaguda, Rayagada) appears twice with the same
+  winner on page 1. Five winner cells are blank in the 2017 lists.
 
 ```python
 import pandas as pd
@@ -129,6 +136,12 @@ make data      # parse the committed raw files, rebuild MANIFEST.json and the ch
 make check     # ruff + hash and check verification
 make collect   # network: fetch anything missing from data/raw/fetch_log.csv
 ```
+
+For a byte-for-byte rebuild of the two published sarpanch tables, use
+`uv run --frozen --with pandas==3.0.6 python -m local_elections_odisha.parse.winners`
+after `make sync`, then run `make verify` against the original manifest. The
+locked pandas version writes different version metadata into the Parquet
+files even when the column types and values match.
 
 A downloaded file byte-identical to one already saved is not kept; its row in
 the fetch log names the kept copy in `duplicate_of`. Files are written only

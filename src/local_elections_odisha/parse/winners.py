@@ -24,7 +24,7 @@ import re
 import pandas as pd
 import pdfplumber
 
-from local_elections_odisha.parse.common import RAW, RELEASE, clean, fold, rel
+from local_elections_odisha.parse.common import RAW, RELEASE, clean, rel
 
 SOURCES = {
     2022: sorted((RAW / "sec/files/table_057").glob("*SARPANCH.pdf")),
@@ -48,17 +48,36 @@ def unbordered_cell(page, table, i, col):
 
 
 def drop_reprinted(df):
-    """Drop rows reprinted under a later district.
+    """Remove only the two consecutive runs reprinted after Bhadrak in 2022."""
+    year = df["year"].eq(2022)
+    if not year.any():
+        return df, df.iloc[:0]
 
-    The 2022 file repeats 138 rows of Bargarh (pp. 24-25) and Balasore
-    (pp. 15-17) after Bhadrak's last block on p. 32, where they inherit
-    Bhadrak's heading. A row is dropped when the same GP and winner were
-    printed earlier in the file under a different district.
-    """
-    key = df["gram_panchayat"].map(fold) + "|" + df["winner"].fillna("").map(fold)
-    first = df.groupby(key)["district"].transform("first")
-    reprint = key.duplicated() & first.ne(df["district"])
-    return df[~reprint], df[reprint]
+    page = df["source_page"]
+    row = df["source_row"]
+    repeated = (
+        year
+        & df["district"].eq("Bhadrak")
+        & page.between(32, 35)
+        & (page.ne(32) | row.ge(4))
+    )
+    # Block headings carry over at the breaks. Compare the printed GP and
+    # winner cells in order, including the switch from Bargarh to Balasore.
+    cells = ["gram_panchayat", "winner"]
+    originals = pd.concat(
+        [
+            df.loc[year & page.eq(24) & row.ge(8), cells],
+            df.loc[year & page.eq(25) & row.le(5), cells],
+            df.loc[year & page.eq(15) & row.ge(2), cells],
+            df.loc[year & page.eq(16), cells],
+            df.loc[year & page.eq(17) & row.le(32), cells],
+        ],
+        ignore_index=True,
+    )
+    copies = df.loc[repeated, cells].reset_index(drop=True)
+    if len(copies) != 138 or not copies.equals(originals):
+        raise ValueError("Review the 2022 reprints on pages 32-35")
+    return df[~repeated], df[repeated]
 
 
 def parse_file(path, year):
