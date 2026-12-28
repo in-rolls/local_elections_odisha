@@ -137,6 +137,12 @@ make check     # ruff + hash and check verification
 make collect   # network: fetch anything missing from data/raw/fetch_log.csv
 ```
 
+For a byte-for-byte rebuild of the two published sarpanch tables, use
+`uv run --frozen --with pandas==3.0.6 python -m local_elections_odisha.parse.winners`
+after `make sync`, then run `make verify` against the original manifest. The
+locked pandas version writes different version metadata into the Parquet
+files even when the column types and values match.
+
 A downloaded file byte-identical to one already saved is not kept; its row in
 the fetch log names the kept copy in `duplicate_of`. Files are written only
 inside `data/raw/`.
